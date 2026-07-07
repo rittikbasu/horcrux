@@ -1,0 +1,11 @@
+[Unit]
+Description=run horcrux backup daily
+
+[Timer]
+OnCalendar=*-*-* 03:20:00
+Persistent=true
+RandomizedDelaySec=20m
+Unit=horcrux-backup.service
+
+[Install]
+WantedBy=timers.target

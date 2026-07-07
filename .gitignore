@@ -1,0 +1,22 @@
+# local secrets
+*.env
+*.env.local
+*.env.production
+*.env.development
+!*.env.example
+horcrux.env
+
+# runtime output
+tmp/
+logs/
+stage/
+restore-test/
+*.log
+
+# editor/os noise
+.DS_Store
+.vscode/
+.idea/
+
+# shell/test noise
+.shellcheck-cache/
