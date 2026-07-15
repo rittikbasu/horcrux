@@ -11,6 +11,7 @@ it uses restic for encrypted, deduplicated backups and cloudflare R2 as cheap s3
 - encrypts locally before anything touches R2
 - backs up selected `~/.hermes` state
 - stages live sqlite databases safely with `.backup`
+- removes rebuildable full-text search indexes from the staged `state.db`
 - skips dependency folders, caches, logs, browser profiles, and build output
 - excludes hermes credential files by default
 - runs daily through a systemd user timer
@@ -26,7 +27,7 @@ it uses restic for encrypted, deduplicated backups and cloudflare R2 as cheap s3
 - `~/.hermes/config.yaml`
 - selected routing/session/state files
 - staged sqlite copies of:
-  - `state.db`
+  - `state.db` without rebuildable FTS indexes; hermes recreates them on first open after restore
   - `kanban.db`
   - `verification_evidence.db`
 - machine identity/config files:
@@ -43,6 +44,7 @@ it uses restic for encrypted, deduplicated backups and cloudflare R2 as cheap s3
 - full `/etc`
 - `node_modules`, venvs, build outputs, caches, logs
 - browser profiles/cookies
+- hermes's own `state-snapshots` copies, because horcrux already stages the live sqlite databases safely
 - hermes `.env`, `auth.json`, env variants, credential-ish top-level files, and editor swap files by default
 
 if you want hermes credential files inside the encrypted backup, set:
@@ -58,7 +60,7 @@ i keep this off by default. it is safer to restore the brain first and re-add cr
 clone the repo and install dependencies:
 
 ```bash
-git clone https://github.com/rittikbasu/horcrux.git
+git clone <repository-url> horcrux
 cd horcrux
 sudo apt-get update
 sudo apt-get install -y restic sqlite3

@@ -56,10 +56,14 @@ RESTORED_HOME="$TARGET$HOME"
 
 mapfile -t DBS < <(find "$TARGET" -path '*/hermes-sqlite/*.db' -type f | sort)
 [[ ${#DBS[@]} -gt 0 ]] || fatal "no staged sqlite backups found"
+mapfile -t STATE_DBS < <(find "$TARGET" -path '*/hermes-sqlite/state.db' -type f | sort)
+[[ ${#STATE_DBS[@]} -eq 1 ]] || fatal "expected exactly one staged state.db, found ${#STATE_DBS[@]}"
 for db in "${DBS[@]}"; do
   integrity="$(sqlite3 "$db" 'PRAGMA integrity_check;' 2>/dev/null || true)"
   [[ "$integrity" == "ok" ]] || fatal "sqlite integrity failed for $db: $integrity"
   log "sqlite ok: $db"
 done
+fts_objects="$(sqlite3 "${STATE_DBS[0]}" "SELECT count(*) FROM sqlite_master WHERE name LIKE 'messages_fts%';")"
+[[ "$fts_objects" == "0" ]] || fatal "staged state.db still contains rebuildable FTS indexes"
 
 log "restore test passed: $TARGET"

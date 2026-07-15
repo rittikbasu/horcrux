@@ -69,6 +69,7 @@ $HOME/.hermes/*.db
 $HOME/.hermes/*.db-shm
 $HOME/.hermes/*.db-wal
 $HOME/.hermes/*.db-journal
+$HOME/.hermes/state-snapshots
 
 $HOME/.hermes/cache
 $HOME/.hermes/logs
@@ -136,14 +137,25 @@ backup_sqlite() {
   local src="$1"
   local dest="$2"
   [[ -f "$src" ]] || return 0
+  mkdir -p "$(dirname "$dest")"
   log "staging sqlite: $src"
-  sqlite3 "$src" ".backup '$dest'"
+  local sqlite_backup_path="${dest//\\/\\\\}"
+  sqlite_backup_path="${sqlite_backup_path//\"/\\\"}"
+  sqlite3 "$src" ".backup \"$sqlite_backup_path\""
   local integrity
   integrity="$(sqlite3 "$dest" 'PRAGMA integrity_check;' 2>/dev/null || true)"
   [[ "$integrity" == "ok" ]] || fatal "sqlite integrity check failed for $src: $integrity"
 }
 
-backup_sqlite "$HOME/.hermes/state.db" "$STAGE_DIR/hermes-sqlite/state.db"
+backup_state_sqlite() {
+  local src="$1"
+  local dest="$2"
+  [[ -f "$src" ]] || fatal "required state database not found: $src"
+  log "staging sqlite without rebuildable FTS indexes: $src"
+  "$PROJECT_DIR/scripts/prepare-state-db.sh" "$src" "$dest"
+}
+
+backup_state_sqlite "$HOME/.hermes/state.db" "$STAGE_DIR/hermes-sqlite/state.db"
 backup_sqlite "$HOME/.hermes/kanban.db" "$STAGE_DIR/hermes-sqlite/kanban.db"
 backup_sqlite "$HOME/.hermes/verification_evidence.db" "$STAGE_DIR/hermes-sqlite/verification_evidence.db"
 
