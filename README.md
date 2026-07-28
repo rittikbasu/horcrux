@@ -15,7 +15,7 @@ it uses restic for encrypted, deduplicated backups and cloudflare R2 as cheap s3
 - skips dependency folders, caches, logs, browser profiles, and build output
 - excludes hermes credential files by default
 - runs daily through a systemd user timer
-- keeps a small retention window: 7 daily, 4 weekly, 3 monthly
+- keeps a small retention window: 3 daily, 3 weekly, 2 monthly
 - includes a restore test because untested backups are mostly theater
 
 ## what gets backed up

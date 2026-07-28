@@ -49,9 +49,9 @@ fi
   printf 'AWS_DEFAULT_REGION=auto\n'
   printf 'RESTIC_REPOSITORY=%q\n' "s3:$R2_ENDPOINT/$R2_BUCKET/restic"
   printf 'RESTIC_PASSWORD_FILE=%q\n' "$RESTIC_PASSWORD_FILE"
-  printf 'HORCRUX_KEEP_DAILY=7\n'
-  printf 'HORCRUX_KEEP_WEEKLY=4\n'
-  printf 'HORCRUX_KEEP_MONTHLY=3\n'
+  printf 'HORCRUX_KEEP_DAILY=3\n'
+  printf 'HORCRUX_KEEP_WEEKLY=3\n'
+  printf 'HORCRUX_KEEP_MONTHLY=2\n'
   printf 'HORCRUX_INCLUDE_SECRETS=0\n'
 } > "$ENV_FILE"
 

@@ -228,9 +228,9 @@ if [[ $RUN_PRUNE -eq 1 ]]; then
   restic forget \
     --tag horcrux \
     --group-by host,tags \
-    --keep-daily "${HORCRUX_KEEP_DAILY:-7}" \
-    --keep-weekly "${HORCRUX_KEEP_WEEKLY:-4}" \
-    --keep-monthly "${HORCRUX_KEEP_MONTHLY:-3}" \
+    --keep-daily "${HORCRUX_KEEP_DAILY:-3}" \
+    --keep-weekly "${HORCRUX_KEEP_WEEKLY:-3}" \
+    --keep-monthly "${HORCRUX_KEEP_MONTHLY:-2}" \
     --prune
 fi
 
