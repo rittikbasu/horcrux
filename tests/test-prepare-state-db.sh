@@ -57,6 +57,27 @@ bash "$PROJECT_DIR/scripts/prepare-state-db.sh" "$SOURCE_DB" "$STAGED_DB"
 [[ "$(sqlite3 "$STAGED_DB" "SELECT count(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'messages_fts%';")" == "0" ]]
 [[ "$(sqlite3 "$STAGED_DB" "PRAGMA integrity_check;")" == "ok" ]]
 
+NARROW_UPDATE_SOURCE="$TMP_DIR/narrow-update-source.db"
+NARROW_UPDATE_STAGED="$TMP_DIR/narrow-update-staged.db"
+cp "$SOURCE_DB" "$NARROW_UPDATE_SOURCE"
+sqlite3 "$NARROW_UPDATE_SOURCE" <<'SQL'
+DROP TRIGGER messages_fts_update;
+CREATE TRIGGER messages_fts_update
+AFTER UPDATE OF content, tool_name, tool_calls ON messages BEGIN
+  DELETE FROM messages_fts WHERE rowid = old.id;
+  INSERT INTO messages_fts(rowid, content) VALUES (new.id, COALESCE(new.content, '') || ' ' || COALESCE(new.tool_name, '') || ' ' || COALESCE(new.tool_calls, ''));
+END;
+DROP TRIGGER messages_fts_trigram_update;
+CREATE TRIGGER messages_fts_trigram_update
+AFTER UPDATE OF content, tool_name, tool_calls ON messages BEGIN
+  DELETE FROM messages_fts_trigram WHERE rowid = old.id;
+  INSERT INTO messages_fts_trigram(rowid, content) VALUES (new.id, COALESCE(new.content, '') || ' ' || COALESCE(new.tool_name, '') || ' ' || COALESCE(new.tool_calls, ''));
+END;
+SQL
+bash "$PROJECT_DIR/scripts/prepare-state-db.sh" "$NARROW_UPDATE_SOURCE" "$NARROW_UPDATE_STAGED"
+[[ "$(sqlite3 "$NARROW_UPDATE_STAGED" "SELECT count(*) FROM messages;")" == "3" ]]
+[[ "$(sqlite3 "$NARROW_UPDATE_STAGED" "SELECT count(*) FROM sqlite_master WHERE name LIKE 'messages_fts%';")" == "0" ]]
+
 NO_FTS_SOURCE="$TMP_DIR/no-fts-source.db"
 NO_FTS_STAGED="$TMP_DIR/no-fts-staged.db"
 sqlite3 "$NO_FTS_SOURCE" "CREATE TABLE sessions(id TEXT PRIMARY KEY); CREATE TABLE messages(id INTEGER PRIMARY KEY, content TEXT); INSERT INTO sessions VALUES('s'); INSERT INTO messages(content) VALUES('payload');"
@@ -71,12 +92,15 @@ if bash "$PROJECT_DIR/scripts/prepare-state-db.sh" "$MISSING_SESSIONS_SOURCE" "$
 fi
 
 FUTURE_FTS_SOURCE="$TMP_DIR/future-fts-source.db"
+FUTURE_FTS_STAGED="$TMP_DIR/future-fts-staged.db"
 cp "$SOURCE_DB" "$FUTURE_FTS_SOURCE"
 sqlite3 "$FUTURE_FTS_SOURCE" "CREATE TRIGGER messages_fts_future AFTER INSERT ON messages BEGIN SELECT 1; END;"
-if bash "$PROJECT_DIR/scripts/prepare-state-db.sh" "$FUTURE_FTS_SOURCE" "$TMP_DIR/future-fts-staged.db" 2>/dev/null; then
+if bash "$PROJECT_DIR/scripts/prepare-state-db.sh" "$FUTURE_FTS_SOURCE" "$FUTURE_FTS_STAGED" 2>/dev/null; then
   echo "prepare-state-db accepted an unknown FTS schema object" >&2
   exit 1
 fi
+[[ "$(sqlite3 "$FUTURE_FTS_STAGED" "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('messages_fts', 'messages_fts_trigram');")" == "2" ]]
+[[ "$(sqlite3 "$FUTURE_FTS_STAGED" "SELECT count(*) FROM sqlite_master WHERE type='trigger' AND name='messages_fts_future';")" == "1" ]]
 
 ORDINARY_FTS_SOURCE="$TMP_DIR/ordinary-fts-source.db"
 sqlite3 "$ORDINARY_FTS_SOURCE" "CREATE TABLE sessions(id TEXT PRIMARY KEY); CREATE TABLE messages(id INTEGER PRIMARY KEY, content TEXT); CREATE TABLE messages_fts(content TEXT); CREATE TABLE messages_fts_trigram(content TEXT); INSERT INTO sessions VALUES('s'); INSERT INTO messages(content) VALUES('canonical'); INSERT INTO messages_fts VALUES('must not be deleted');"

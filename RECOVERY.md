@@ -53,5 +53,6 @@ find ~/restore/horcrux -path '*/hermes-sqlite/*.db' -type f -print0 \
 
 - live `~/.hermes/*.db` files are intentionally excluded from direct backup.
 - use the staged sqlite copies for recovery.
+- staged `state.db` may be compact with no FTS objects or a complete full-fallback database. both are valid; `PRAGMA integrity_check` must pass.
 - ssh private keys are intentionally not backed up.
 - `~/.hermes/.env`, `auth.json`, env variants, credential-ish top-level files, and editor swap files are excluded unless `HORCRUX_INCLUDE_SECRETS=1` was set before backup. swap files stay excluded either way.

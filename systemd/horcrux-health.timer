@@ -1,0 +1,11 @@
+[Unit]
+Description=check Horcrux backup health hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=10m
+Unit=horcrux-health.service
+
+[Install]
+WantedBy=timers.target

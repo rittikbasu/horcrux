@@ -4,7 +4,16 @@ test:
 	bash -n scripts/*.sh tests/*.sh
 	bash tests/test-prepare-state-db.sh
 	bash tests/test-backup-state-db.sh
+	bash tests/test-backup-schema-drift.sh
 	bash tests/test-backup-failure.sh
+	bash tests/test-notify-telegram.sh
+	bash tests/test-health-check.sh
+	bash tests/test-health-check-service-isolation.sh
+	bash tests/test-health-check-missing-restore.sh
+	bash tests/test-systemd-units.sh
+	bash tests/test-systemd-retry-alert.sh
+	bash tests/test-restore-ephemeral.sh
+	bash tests/test-restore-env-permissions.sh
 	bash tests/test-restore-requires-state-db.sh
 	@if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/*.sh tests/*.sh; else echo "shellcheck not installed; skipped"; fi
 	@tmp="$$(mktemp -d)"; \
@@ -29,4 +38,4 @@ install-systemd-enable:
 
 deps:
 	sudo apt-get update
-	sudo apt-get install -y restic sqlite3
+	sudo apt-get install -y curl python3 restic sqlite3

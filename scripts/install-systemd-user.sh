@@ -4,8 +4,6 @@ IFS=$'\n\t'
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 USER_SYSTEMD_DIR="${HORCRUX_SYSTEMD_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user}"
-SERVICE_TEMPLATE="$PROJECT_DIR/systemd/horcrux-backup.service.template"
-TIMER_SRC="$PROJECT_DIR/systemd/horcrux-backup.timer"
 ENABLE=0
 
 usage() {
@@ -39,19 +37,30 @@ escape_systemd_quoted_path() {
 
 mkdir -p "$USER_SYSTEMD_DIR"
 PROJECT_DIR_ESCAPED="$(escape_systemd_quoted_path "$PROJECT_DIR")"
-while IFS= read -r line || [[ -n "$line" ]]; do
-  if [[ "$line" == *'{{PROJECT_DIR}}'* ]]; then
-    printf '%s%s%s\n' "${line%%\{\{PROJECT_DIR\}\}*}" "$PROJECT_DIR_ESCAPED" "${line#*\{\{PROJECT_DIR\}\}}"
-  else
-    printf '%s\n' "$line"
-  fi
-done < "$SERVICE_TEMPLATE" > "$USER_SYSTEMD_DIR/horcrux-backup.service"
-chmod 0644 "$USER_SYSTEMD_DIR/horcrux-backup.service"
-install -m 0644 "$TIMER_SRC" "$USER_SYSTEMD_DIR/horcrux-backup.timer"
+install_template() {
+  local source="$1"
+  local destination="$2"
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    if [[ "$line" == *'{{PROJECT_DIR}}'* ]]; then
+      printf '%s%s%s\n' "${line%%\{\{PROJECT_DIR\}\}*}" "$PROJECT_DIR_ESCAPED" "${line#*\{\{PROJECT_DIR\}\}}"
+    else
+      printf '%s\n' "$line"
+    fi
+  done < "$source" > "$destination"
+  chmod 0644 "$destination"
+}
+
+install_template "$PROJECT_DIR/systemd/horcrux-backup.service.template" "$USER_SYSTEMD_DIR/horcrux-backup.service"
+install_template "$PROJECT_DIR/systemd/horcrux-alert@.service.template" "$USER_SYSTEMD_DIR/horcrux-alert@.service"
+install_template "$PROJECT_DIR/systemd/horcrux-health.service.template" "$USER_SYSTEMD_DIR/horcrux-health.service"
+install_template "$PROJECT_DIR/systemd/horcrux-restore-test.service.template" "$USER_SYSTEMD_DIR/horcrux-restore-test.service"
+install -m 0644 "$PROJECT_DIR/systemd/horcrux-backup.timer" "$USER_SYSTEMD_DIR/horcrux-backup.timer"
+install -m 0644 "$PROJECT_DIR/systemd/horcrux-health.timer" "$USER_SYSTEMD_DIR/horcrux-health.timer"
+install -m 0644 "$PROJECT_DIR/systemd/horcrux-restore-test.timer" "$USER_SYSTEMD_DIR/horcrux-restore-test.timer"
 systemctl --user daemon-reload
 
 if [[ $ENABLE -eq 1 ]]; then
-  systemctl --user enable --now horcrux-backup.timer
+  systemctl --user enable --now horcrux-backup.timer horcrux-health.timer horcrux-restore-test.timer
 fi
 
-systemctl --user list-timers horcrux-backup.timer --no-pager
+systemctl --user list-timers horcrux-backup.timer horcrux-health.timer horcrux-restore-test.timer --no-pager

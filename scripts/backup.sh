@@ -27,6 +27,7 @@ RUNTIME_EXCLUDE_FILE="$CACHE_DIR/runtime-excludes.txt"
 DRY_RUN=0
 RUN_PRUNE=1
 RUN_CHECK=0
+STATE_DB_MODE=optimized
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -152,7 +153,22 @@ backup_state_sqlite() {
   local dest="$2"
   [[ -f "$src" ]] || fatal "required state database not found: $src"
   log "staging sqlite without rebuildable FTS indexes: $src"
-  "$PROJECT_DIR/scripts/prepare-state-db.sh" "$src" "$dest"
+  local status
+  if "$PROJECT_DIR/scripts/prepare-state-db.sh" "$src" "$dest"; then
+    STATE_DB_MODE=optimized
+    return 0
+  else
+    status=$?
+  fi
+  if [[ $status -eq 3 ]]; then
+    local integrity
+    integrity="$(sqlite3 "$dest" 'PRAGMA integrity_check;' 2>/dev/null || true)"
+    [[ "$integrity" == "ok" ]] || fatal "full state database fallback failed integrity check: $integrity"
+    STATE_DB_MODE=full
+    log "warning: unknown FTS schema; preserving the full verified state database"
+    return 0
+  fi
+  return "$status"
 }
 
 backup_state_sqlite "$HOME/.hermes/state.db" "$STAGE_DIR/hermes-sqlite/state.db"
@@ -223,6 +239,14 @@ restic backup \
   --exclude-file "$RUNTIME_EXCLUDE_FILE" \
   "${EXTRA_EXCLUDES[@]}" \
   "${BACKUP_PATHS[@]}"
+
+SUCCESS_TMP="$(mktemp "$CACHE_DIR/.last-success.XXXXXX")"
+printf 'epoch=%s\ntime=%s\nmode=%s\n' \
+  "$(date +%s)" \
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  "$STATE_DB_MODE" \
+  > "$SUCCESS_TMP"
+mv -f "$SUCCESS_TMP" "$CACHE_DIR/last-success"
 
 if [[ $RUN_PRUNE -eq 1 ]]; then
   restic forget \

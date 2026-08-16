@@ -1,0 +1,8 @@
+[Unit]
+Description=send a Horcrux failure alert for %i
+
+[Service]
+Type=oneshot
+ExecStart="{{PROJECT_DIR}}/scripts/health-check.sh" service-failed "%i"
+TimeoutStartSec=10m
+UMask=0077

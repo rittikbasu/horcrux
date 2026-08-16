@@ -1,0 +1,8 @@
+[Unit]
+Description=check Horcrux backup freshness and alert state
+
+[Service]
+Type=oneshot
+ExecStart="{{PROJECT_DIR}}/scripts/health-check.sh"
+TimeoutStartSec=10m
+UMask=0077

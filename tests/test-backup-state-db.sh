@@ -61,6 +61,8 @@ chmod 600 "$ENV_FILE"
 RESTIC_REPOSITORY="$REPOSITORY" RESTIC_PASSWORD=test-password restic init --quiet
 HOME="$HOME_DIR" HORCRUX_ENV="$ENV_FILE" HORCRUX_CACHE_DIR="$CACHE_DIR" \
   "$PROJECT_DIR/scripts/backup.sh" --no-prune >/dev/null
+[[ -f "$CACHE_DIR/last-success" ]]
+grep -Fx 'mode=optimized' "$CACHE_DIR/last-success" >/dev/null
 RESTIC_REPOSITORY="$REPOSITORY" RESTIC_PASSWORD=test-password \
   restic restore latest --target "$RESTORE_DIR" --quiet
 

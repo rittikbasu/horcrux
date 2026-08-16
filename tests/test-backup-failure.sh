@@ -33,6 +33,7 @@ fi
 
 snapshot_count="$(RESTIC_REPOSITORY="$REPOSITORY" RESTIC_PASSWORD=test-password restic snapshots --json | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
 [[ "$snapshot_count" == "0" ]]
+[[ ! -f "$CACHE_DIR/last-success" ]]
 [[ "$(sqlite3 "$HOME_DIR/.hermes/state.db" "SELECT count(*) FROM messages;")" == "1" ]]
 if [[ -d "$CACHE_DIR/stage" ]] && find "$CACHE_DIR/stage" -mindepth 1 -maxdepth 1 -type d -name 'run-*' -print -quit | grep -q .; then
   echo "failed backup left a staging directory behind" >&2
@@ -55,6 +56,7 @@ fi
 
 snapshot_count="$(RESTIC_REPOSITORY="$REPOSITORY" RESTIC_PASSWORD=test-password restic snapshots --json | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
 [[ "$snapshot_count" == "0" ]]
+[[ ! -f "$CACHE_DIR/last-success" ]]
 if [[ -d "$CACHE_DIR/stage" ]] && find "$CACHE_DIR/stage" -mindepth 1 -maxdepth 1 -type d -name 'run-*' -print -quit | grep -q .; then
   echo "failed repository write left a staging directory behind" >&2
   exit 1
@@ -69,3 +71,4 @@ if HOME="$HOME_DIR" HORCRUX_ENV="$ENV_FILE" HORCRUX_CACHE_DIR="$CACHE_DIR" \
 fi
 snapshot_count="$(RESTIC_REPOSITORY="$REPOSITORY" RESTIC_PASSWORD=test-password restic snapshots --json | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
 [[ "$snapshot_count" == "0" ]]
+[[ ! -f "$CACHE_DIR/last-success" ]]

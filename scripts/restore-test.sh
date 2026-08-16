@@ -8,27 +8,58 @@ usage() {
 horcrux restore test
 
 Usage:
-  scripts/restore-test.sh [TARGET_DIR]
+  scripts/restore-test.sh [--ephemeral] [TARGET_DIR]
 
 Restores the latest horcrux snapshot into TARGET_DIR, verifies critical files,
 and runs sqlite integrity checks on staged database copies.
 USAGE
 }
 
-if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-  usage
-  exit 0
-fi
-
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${HORCRUX_ENV:-$HOME/.config/horcrux/horcrux.env}"
-TARGET="${1:-$PROJECT_DIR/restore-test/$(date -u +%Y%m%dT%H%M%SZ)}"
+CACHE_DIR="${HORCRUX_CACHE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/horcrux}"
+EPHEMERAL=0
+TARGET=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --ephemeral) EPHEMERAL=1 ;;
+    -h|--help) usage; exit 0 ;;
+    -*) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
+    *)
+      [[ -z "$TARGET" ]] || { echo "only one target directory may be provided" >&2; exit 2; }
+      TARGET="$1"
+      ;;
+  esac
+  shift
+done
+
+if [[ $EPHEMERAL -eq 1 ]]; then
+  [[ -z "$TARGET" ]] || { echo "--ephemeral cannot be combined with a target directory" >&2; exit 2; }
+  RESTORE_PARENT="${HORCRUX_RESTORE_PARENT:-${TMPDIR:-/tmp}/horcrux-restore-test}"
+  mkdir -p "$RESTORE_PARENT"
+  TARGET="$(mktemp -d "$RESTORE_PARENT/run-XXXXXXXX")"
+  cleanup() { rm -rf "$TARGET"; }
+  trap cleanup EXIT
+else
+  TARGET="${TARGET:-$PROJECT_DIR/restore-test/$(date -u +%Y%m%dT%H%M%SZ)}"
+fi
 
 log() { printf '[horcrux] %s\n' "$*"; }
 fatal() { printf '[horcrux] error: %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
+check_private_file() {
+  local path="$1"
+  [[ -f "$path" ]] || return 0
+  local mode
+  mode="$(stat -c '%a' "$path")"
+  if (( (10#$mode % 100) != 0 )); then
+    fatal "$path must not be group/world readable; run: chmod 600 '$path'"
+  fi
+}
 
 [[ -f "$ENV_FILE" ]] || fatal "missing env file: $ENV_FILE"
+check_private_file "$ENV_FILE"
 set -a
 # shellcheck disable=SC1090
 source "$ENV_FILE"
@@ -39,6 +70,9 @@ have sqlite3 || fatal "sqlite3 is required"
 [[ -n "${RESTIC_REPOSITORY:-}" ]] || fatal "RESTIC_REPOSITORY is not set"
 if [[ -z "${RESTIC_PASSWORD:-}" && -z "${RESTIC_PASSWORD_FILE:-}" && -z "${RESTIC_PASSWORD_COMMAND:-}" ]]; then
   fatal "set RESTIC_PASSWORD_FILE, RESTIC_PASSWORD_COMMAND, or RESTIC_PASSWORD"
+fi
+if [[ -n "${RESTIC_PASSWORD_FILE:-}" ]]; then
+  check_private_file "$RESTIC_PASSWORD_FILE"
 fi
 export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-auto}"
 
@@ -63,7 +97,32 @@ for db in "${DBS[@]}"; do
   [[ "$integrity" == "ok" ]] || fatal "sqlite integrity failed for $db: $integrity"
   log "sqlite ok: $db"
 done
+if ! sqlite3 "${STATE_DBS[0]}" \
+  'SELECT s.id, s.source, s.started_at, m.id, m.session_id, m.role, m.content, m.timestamp
+   FROM sessions AS s LEFT JOIN messages AS m ON m.session_id = s.id LIMIT 0;' \
+  >/dev/null 2>&1; then
+  fatal "restored state.db is missing the core Hermes sessions/messages schema"
+fi
+for table in sessions messages; do
+  id_primary_key_count="$(sqlite3 "${STATE_DBS[0]}" "SELECT count(*) FROM pragma_table_info('$table') WHERE name='id' AND pk=1;")"
+  primary_key_column_count="$(sqlite3 "${STATE_DBS[0]}" "SELECT count(*) FROM pragma_table_info('$table') WHERE pk > 0;")"
+  if [[ "$id_primary_key_count" != "1" || "$primary_key_column_count" != "1" ]]; then
+    fatal "restored state.db does not use $table.id as its sole primary key"
+  fi
+done
 fts_objects="$(sqlite3 "${STATE_DBS[0]}" "SELECT count(*) FROM sqlite_master WHERE name LIKE 'messages_fts%';")"
-[[ "$fts_objects" == "0" ]] || fatal "staged state.db still contains rebuildable FTS indexes"
+if [[ "$fts_objects" == "0" ]]; then
+  log "state.db uses compact backup mode"
+else
+  log "state.db uses full fallback mode with $fts_objects FTS objects"
+fi
+
+mkdir -p "$CACHE_DIR"
+SUCCESS_TMP="$(mktemp "$CACHE_DIR/.last-restore-success.XXXXXX")"
+printf 'epoch=%s\ntime=%s\nstatus=success\n' \
+  "$(date +%s)" \
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  > "$SUCCESS_TMP"
+mv -f "$SUCCESS_TMP" "$CACHE_DIR/last-restore-success"
 
 log "restore test passed: $TARGET"

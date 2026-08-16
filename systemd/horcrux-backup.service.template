@@ -2,11 +2,17 @@
 Description=horcrux backup to Cloudflare R2
 Wants=network-online.target
 After=network-online.target
+OnFailure=horcrux-alert@%n.service
+StartLimitIntervalSec=2h
+StartLimitBurst=3
 
 [Service]
 Type=oneshot
 Environment=HORCRUX_ENV=%h/.config/horcrux/horcrux.env
 ExecStart="{{PROJECT_DIR}}/scripts/backup.sh"
+Restart=on-failure
+RestartMode=direct
+RestartSec=15m
 TimeoutStartSec=6h
 Nice=10
 IOSchedulingClass=best-effort

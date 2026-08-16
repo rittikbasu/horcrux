@@ -1,0 +1,20 @@
+[Unit]
+Description=verify the latest Horcrux backup can be restored
+Wants=network-online.target
+After=network-online.target
+OnFailure=horcrux-alert@%n.service
+StartLimitIntervalSec=6h
+StartLimitBurst=2
+
+[Service]
+Type=oneshot
+Environment=HORCRUX_ENV=%h/.config/horcrux/horcrux.env
+ExecStart="{{PROJECT_DIR}}/scripts/restore-test.sh" --ephemeral
+Restart=on-failure
+RestartMode=direct
+RestartSec=30m
+TimeoutStartSec=6h
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+UMask=0077
