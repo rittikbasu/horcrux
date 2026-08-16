@@ -38,6 +38,8 @@ if [[ $EPHEMERAL -eq 1 ]]; then
   [[ -z "$TARGET" ]] || { echo "--ephemeral cannot be combined with a target directory" >&2; exit 2; }
   RESTORE_PARENT="${HORCRUX_RESTORE_PARENT:-${TMPDIR:-/tmp}/horcrux-restore-test}"
   mkdir -p "$RESTORE_PARENT"
+  # Prune orphaned ephemeral runs older than 2 hours if any prior run crashed
+  find "$RESTORE_PARENT" -mindepth 1 -maxdepth 1 -name 'run-*' -mmin +120 -exec rm -rf {} + 2>/dev/null || true
   TARGET="$(mktemp -d "$RESTORE_PARENT/run-XXXXXXXX")"
   cleanup() { rm -rf "$TARGET"; }
   trap cleanup EXIT
@@ -77,6 +79,13 @@ fi
 export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-auto}"
 
 mkdir -p "$TARGET"
+
+# Pre-flight check: ensure at least 2GB of free disk space is available before unpacking
+avail_kb="$(df -k --output=avail "$TARGET" 2>/dev/null | tail -n 1 | tr -dc '0-9' || true)"
+if [[ -n "$avail_kb" ]] && (( avail_kb < 2097152 )); then
+  fatal "insufficient free disk space in $(dirname "$TARGET") (${avail_kb}KB available, require >= 2GB)"
+fi
+
 log "restoring latest horcrux snapshot into $TARGET"
 restic restore latest --tag horcrux --target "$TARGET"
 
