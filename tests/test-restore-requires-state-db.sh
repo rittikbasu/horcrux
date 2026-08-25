@@ -111,8 +111,7 @@ CREATE TABLE gateway_routing(
   session_key TEXT NOT NULL,
   entry_json TEXT NOT NULL,
   updated_at REAL NOT NULL,
-  namespace TEXT NOT NULL,
-  PRIMARY KEY(scope, session_key, namespace)
+  PRIMARY KEY(scope, session_key)
 );
 
 SQL
@@ -121,6 +120,46 @@ RESTIC_REPOSITORY="$REPOSITORY" RESTIC_PASSWORD=test-password \
 if HOME="$HOME_DIR" HORCRUX_ENV="$ENV_FILE" HORCRUX_CACHE_DIR="$CACHE_DIR" \
   "$PROJECT_DIR/scripts/restore-test.sh" "$EXTRA_CRITICAL_PK_RESTORE_DIR" >/dev/null 2>&1; then
   echo "restore test accepted extra recovery-critical primary-key dimensions" >&2
+  exit 1
+fi
+[[ ! -f "$CACHE_DIR/last-restore-success" ]]
+
+EXTRA_GATEWAY_PK_RESTORE_DIR="$TMP_DIR/extra-gateway-pk-restore"
+rm -f "$STAGE_DIR/state.db"
+sqlite3 "$STAGE_DIR/state.db" <<'SQL'
+CREATE TABLE sessions(id TEXT PRIMARY KEY, source TEXT, started_at REAL);
+CREATE TABLE messages(
+  id INTEGER PRIMARY KEY,
+  session_id TEXT,
+  role TEXT,
+  content TEXT,
+  timestamp REAL
+);
+CREATE TABLE session_model_usage(
+  session_id TEXT NOT NULL,
+  model TEXT NOT NULL,
+  billing_provider TEXT NOT NULL DEFAULT '',
+  billing_base_url TEXT NOT NULL DEFAULT '',
+  billing_mode TEXT NOT NULL DEFAULT '',
+  task TEXT NOT NULL DEFAULT '',
+  input_tokens INTEGER NOT NULL DEFAULT 0,
+  output_tokens INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(session_id, model, billing_provider, billing_base_url, billing_mode, task)
+);
+CREATE TABLE gateway_routing(
+  scope TEXT NOT NULL,
+  session_key TEXT NOT NULL,
+  entry_json TEXT NOT NULL,
+  updated_at REAL NOT NULL,
+  namespace TEXT NOT NULL,
+  PRIMARY KEY(scope, session_key, namespace)
+);
+SQL
+RESTIC_REPOSITORY="$REPOSITORY" RESTIC_PASSWORD=test-password \
+  restic backup --quiet --tag horcrux "$HOME_DIR" "$PROJECT_DIR" "$TMP_DIR/stage"
+if HOME="$HOME_DIR" HORCRUX_ENV="$ENV_FILE" HORCRUX_CACHE_DIR="$CACHE_DIR" \
+  "$PROJECT_DIR/scripts/restore-test.sh" "$EXTRA_GATEWAY_PK_RESTORE_DIR" >/dev/null 2>&1; then
+  echo "restore test accepted extra gateway_routing primary-key dimensions" >&2
   exit 1
 fi
 [[ ! -f "$CACHE_DIR/last-restore-success" ]]
