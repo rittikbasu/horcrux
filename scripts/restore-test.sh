@@ -59,6 +59,18 @@ check_private_file() {
     fatal "$path must not be group/world readable; run: chmod 600 '$path'"
   fi
 }
+check_exact_two_column_primary_key() {
+  local database="$1"
+  local table="$2"
+  local expected_first="$3"
+  local expected_second="$4"
+  local actual_count actual_first actual_second
+  actual_count="$(sqlite3 "$database" "SELECT count(*) FROM pragma_table_info('$table') WHERE pk > 0;")"
+  actual_first="$(sqlite3 "$database" "SELECT name FROM pragma_table_info('$table') WHERE pk=1;")"
+  actual_second="$(sqlite3 "$database" "SELECT name FROM pragma_table_info('$table') WHERE pk=2;")"
+  [[ "$actual_count" == "2" && "$actual_first" == "$expected_first" && "$actual_second" == "$expected_second" ]] || \
+    fatal "restored state.db has an unusable $table primary key"
+}
 
 [[ -f "$ENV_FILE" ]] || fatal "missing env file: $ENV_FILE"
 check_private_file "$ENV_FILE"
@@ -119,6 +131,20 @@ for table in sessions messages; do
     fatal "restored state.db does not use $table.id as its sole primary key"
   fi
 done
+for table in session_model_usage gateway_routing; do
+  table_count="$(sqlite3 "${STATE_DBS[0]}" "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='$table';")"
+  [[ "$table_count" == "1" ]] || fatal "restored state.db is missing the recovery-critical $table table"
+done
+for column in session_id model input_tokens output_tokens; do
+  column_count="$(sqlite3 "${STATE_DBS[0]}" "SELECT count(*) FROM pragma_table_info('session_model_usage') WHERE name='$column';")"
+  [[ "$column_count" == "1" ]] || fatal "restored state.db has unusable session_model_usage columns"
+done
+check_exact_two_column_primary_key "${STATE_DBS[0]}" session_model_usage session_id model
+for column in scope session_key entry_json updated_at; do
+  column_count="$(sqlite3 "${STATE_DBS[0]}" "SELECT count(*) FROM pragma_table_info('gateway_routing') WHERE name='$column';")"
+  [[ "$column_count" == "1" ]] || fatal "restored state.db has unusable gateway_routing columns"
+done
+check_exact_two_column_primary_key "${STATE_DBS[0]}" gateway_routing scope session_key
 fts_objects="$(sqlite3 "${STATE_DBS[0]}" "SELECT count(*) FROM sqlite_master WHERE name LIKE 'messages_fts%';")"
 if [[ "$fts_objects" == "0" ]]; then
   log "state.db uses compact backup mode"

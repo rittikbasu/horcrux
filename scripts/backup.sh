@@ -11,7 +11,7 @@ Usage:
   scripts/backup.sh [--dry-run] [--no-prune] [--check]
 
 Options:
-  --dry-run   stage sqlite/manifest files and print the backup set, but do not call restic
+  --dry-run   print the backup set without opening sqlite or creating staging files
   --no-prune  skip restic forget --prune after backup
   --check     run restic check after backup/prune
 USAGE
@@ -70,6 +70,7 @@ $HOME/.hermes/*.db
 $HOME/.hermes/*.db-shm
 $HOME/.hermes/*.db-wal
 $HOME/.hermes/*.db-journal
+$HOME/.hermes/backups
 $HOME/.hermes/state-snapshots
 
 $HOME/.hermes/cache
@@ -95,7 +96,7 @@ $PROJECT_DIR/*.env.*
 EOF
 }
 
-mkdir -p "$CACHE_DIR" "$STAGE_PARENT"
+mkdir -p "$CACHE_DIR"
 exec 9>"$LOCK_FILE"
 flock -n 9 || fatal "another backup is already running"
 write_runtime_excludes
@@ -124,11 +125,35 @@ else
 fi
 
 have sqlite3 || fatal "sqlite3 is required"
+have python3 || fatal "python3 is required"
 have git || fatal "git is required"
 if [[ $DRY_RUN -eq 0 ]]; then
   have restic || fatal "restic is required"
 fi
 
+if [[ $DRY_RUN -eq 1 ]]; then
+  BACKUP_PATHS=()
+  add_path "$HOME/.hermes"
+  add_path "$HOME/.gitconfig"
+  add_path "$HOME/.ssh/config"
+  add_path "$HOME/.ssh/known_hosts"
+  add_path "$HOME/.config/systemd/user/hermes-chromium-cdp.service"
+  add_path "$HOME/.config/systemd/user/hermes-gateway.service"
+  add_path "$HOME/.bashrc"
+  add_path "$HOME/.profile"
+  add_path "$PROJECT_DIR"
+  log "dry run: sqlite staging and restic commands skipped"
+  log "backup set:"
+  printf '  %s\n' "${BACKUP_PATHS[@]}"
+  log "dry run complete; no sqlite staging or restic commands executed"
+  exit 0
+fi
+
+mkdir -p "$STAGE_PARENT"
+# A SIGKILL or power loss can bypass the per-run EXIT trap. Remove only
+# generated runs older than two days, well beyond the six-hour service bound.
+find "$STAGE_PARENT" -mindepth 1 -maxdepth 1 -type d -name 'run-*' -mmin +2880 \
+  -exec rm -rf -- {} + 2>/dev/null || true
 STAGE_DIR="$STAGE_PARENT/run-$(date -u +%Y%m%dT%H%M%SZ)-$$"
 cleanup() { rm -rf "$STAGE_DIR"; }
 trap cleanup EXIT
@@ -140,9 +165,7 @@ backup_sqlite() {
   [[ -f "$src" ]] || return 0
   mkdir -p "$(dirname "$dest")"
   log "staging sqlite: $src"
-  local sqlite_backup_path="${dest//\\/\\\\}"
-  sqlite_backup_path="${sqlite_backup_path//\"/\\\"}"
-  sqlite3 "$src" ".backup \"$sqlite_backup_path\""
+  python3 "$PROJECT_DIR/scripts/backup-sqlite.py" "$src" "$dest"
   local integrity
   integrity="$(sqlite3 "$dest" 'PRAGMA integrity_check;' 2>/dev/null || true)"
   [[ "$integrity" == "ok" ]] || fatal "sqlite integrity check failed for $src: $integrity"
@@ -226,11 +249,6 @@ fi
 
 log "backup set:"
 printf '  %s\n' "${BACKUP_PATHS[@]}"
-
-if [[ $DRY_RUN -eq 1 ]]; then
-  log "dry run complete; no restic commands executed"
-  exit 0
-fi
 
 restic backup \
   --tag horcrux \

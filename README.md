@@ -10,7 +10,7 @@ it uses restic for encrypted, deduplicated backups and cloudflare R2 as cheap s3
 
 - encrypts locally before anything touches R2
 - backs up selected `~/.hermes` state
-- stages live sqlite databases safely with `.backup`
+- stages live sqlite databases with a bounded incremental SQLite backup
 - removes rebuildable full-text search indexes from recognised `state.db` schemas
 - falls back to the full verified database when hermes changes the FTS schema, so an optimisation mismatch cannot stop the backup
 - skips dependency folders, caches, logs, browser profiles, and build output
@@ -105,6 +105,13 @@ run the first backup:
 scripts/backup.sh --check
 ```
 
+inspect the backup set without opening sqlite, creating a staging directory, or
+calling restic:
+
+```bash
+scripts/backup.sh --dry-run
+```
+
 run a persistent restore test:
 
 ```bash
@@ -139,9 +146,26 @@ telegram alerts use the existing `TELEGRAM_BOT_TOKEN` and `TELEGRAM_HOME_CHANNEL
 
 telegram delivery is at-least-once. the notifier makes one post attempt per watchdog run and records delivery only after telegram confirms it. an ambiguous network failure can therefore produce a duplicate alert on the next hourly run, which is preferable to silently losing the incident.
 
-an unknown FTS schema is degraded rather than fatal: horcrux uploads the complete integrity-checked `state.db` and warns on telegram that storage use may be higher. no unknown schema objects are deleted.
+the live state database is copied in bounded page batches. prolonged lock or
+io failures abort the snapshot and remove the partial destination; the helper
+also supervises the SQLite worker with a wall-clock timeout. FTS removal
+and `VACUUM` happen only after the source connection has closed and only on the
+detached copy. an unknown FTS schema is degraded rather than fatal: horcrux
+uploads the complete integrity-checked `state.db` and warns on telegram that
+storage use may be higher. no unknown schema objects are deleted.
 
-the weekly restore timer verifies required files, sqlite integrity and the stable core schema needed to read sessions and messages. a missing restore marker alerts rather than being treated as healthy. restore recovery requires a newer successful restore marker; a successful backup cannot clear a restore-test incident.
+recognised FTS compaction reduces the detached SQLite file when the indexes are
+large, but it is not a promise that every source becomes smaller. unknown or
+changed schemas intentionally keep the full database. restic's remote byte
+delta also depends on deduplication, compression, encryption, repository
+history, and the data itself, so horcrux cannot guarantee a fixed R2 size.
+
+the weekly restore timer verifies required files, sqlite integrity, the stable
+core schema needed to read sessions and messages, and the recovery-critical
+`session_model_usage` and `gateway_routing` tables. a missing restore marker
+alerts rather than being treated as healthy. restore recovery requires a newer
+successful restore marker; a successful backup cannot clear a restore-test
+incident.
 
 ## security model
 

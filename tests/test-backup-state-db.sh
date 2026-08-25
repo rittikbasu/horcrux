@@ -24,6 +24,20 @@ CREATE TABLE messages (
   tool_name TEXT,
   tool_calls TEXT
 );
+CREATE TABLE session_model_usage (
+  session_id TEXT NOT NULL,
+  model TEXT NOT NULL,
+  input_tokens INTEGER NOT NULL DEFAULT 0,
+  output_tokens INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (session_id, model)
+);
+CREATE TABLE gateway_routing (
+  scope TEXT NOT NULL DEFAULT '',
+  session_key TEXT NOT NULL,
+  entry_json TEXT NOT NULL,
+  updated_at REAL NOT NULL,
+  PRIMARY KEY (scope, session_key)
+);
 CREATE VIRTUAL TABLE messages_fts USING fts5(content);
 CREATE VIRTUAL TABLE messages_fts_trigram USING fts5(content, tokenize='trigram');
 CREATE TRIGGER messages_fts_insert AFTER INSERT ON messages BEGIN
@@ -48,6 +62,10 @@ CREATE TRIGGER messages_fts_trigram_update AFTER UPDATE ON messages BEGIN
 END;
 INSERT INTO sessions(id) VALUES ('session-1');
 INSERT INTO messages(session_id, content) VALUES ('session-1', 'backup integration payload');
+INSERT INTO session_model_usage(session_id, model, input_tokens, output_tokens)
+  VALUES ('session-1', 'test-model', 12, 34);
+INSERT INTO gateway_routing(scope, session_key, entry_json, updated_at)
+  VALUES ('default', 'session-1', 'routing-payload', 123.0);
 SQL
 sqlite3 "$HOME_DIR/.hermes/kanban.db" "CREATE TABLE cards(id INTEGER PRIMARY KEY); INSERT INTO cards DEFAULT VALUES;"
 
@@ -72,6 +90,8 @@ staged_db="${staged_dbs[0]}"
 
 [[ "$(sqlite3 "$staged_db" "SELECT count(*) FROM sessions;")" == "1" ]]
 [[ "$(sqlite3 "$staged_db" "SELECT count(*) FROM messages;")" == "1" ]]
+[[ "$(sqlite3 "$staged_db" "SELECT input_tokens || ':' || output_tokens FROM session_model_usage;")" == "12:34" ]]
+[[ "$(sqlite3 "$staged_db" "SELECT entry_json FROM gateway_routing WHERE session_key='session-1';")" == "routing-payload" ]]
 [[ "$(sqlite3 "$staged_db" "SELECT count(*) FROM sqlite_master WHERE name LIKE 'messages_fts%';")" == "0" ]]
 [[ "$(sqlite3 "$staged_db" "PRAGMA integrity_check;")" == "ok" ]]
 

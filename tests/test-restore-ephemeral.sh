@@ -32,6 +32,20 @@ CREATE TABLE messages(
   content TEXT,
   timestamp REAL
 );
+CREATE TABLE session_model_usage(
+  session_id TEXT NOT NULL,
+  model TEXT NOT NULL,
+  input_tokens INTEGER NOT NULL DEFAULT 0,
+  output_tokens INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(session_id, model)
+);
+CREATE TABLE gateway_routing(
+  scope TEXT NOT NULL DEFAULT '',
+  session_key TEXT NOT NULL,
+  entry_json TEXT NOT NULL,
+  updated_at REAL NOT NULL,
+  PRIMARY KEY(scope, session_key)
+);
 CREATE VIRTUAL TABLE messages_fts USING fts5(content);
 INSERT INTO sessions VALUES('s', 'test', 1);
 INSERT INTO messages(session_id, role, content, timestamp)

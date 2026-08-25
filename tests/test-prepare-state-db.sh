@@ -84,6 +84,22 @@ sqlite3 "$NO_FTS_SOURCE" "CREATE TABLE sessions(id TEXT PRIMARY KEY); CREATE TAB
 bash "$PROJECT_DIR/scripts/prepare-state-db.sh" "$NO_FTS_SOURCE" "$NO_FTS_STAGED"
 [[ "$(sqlite3 "$NO_FTS_STAGED" "SELECT count(*) FROM messages;")" == "1" ]]
 
+ORDINARY_VIEW_SOURCE="$TMP_DIR/ordinary-view-source.db"
+sqlite3 "$ORDINARY_VIEW_SOURCE" <<'SQL'
+CREATE TABLE sessions(id TEXT PRIMARY KEY);
+CREATE TABLE messages(id INTEGER PRIMARY KEY, content TEXT);
+CREATE TABLE audit(id INTEGER PRIMARY KEY, payload TEXT);
+CREATE VIEW messages_fts_trigram_src AS SELECT id, payload FROM audit;
+INSERT INTO sessions VALUES('s');
+INSERT INTO messages(content) VALUES('payload');
+INSERT INTO audit VALUES(1, 'audit');
+SQL
+if bash "$PROJECT_DIR/scripts/prepare-state-db.sh" "$ORDINARY_VIEW_SOURCE" "$TMP_DIR/ordinary-view-staged.db" 2>/dev/null; then
+  echo "prepare-state-db deleted an ordinary view with an FTS-like name" >&2
+  exit 1
+fi
+[[ "$(sqlite3 "$TMP_DIR/ordinary-view-staged.db" "SELECT count(*) FROM sqlite_master WHERE type='view' AND name='messages_fts_trigram_src';")" == "1" ]]
+
 MISSING_SESSIONS_SOURCE="$TMP_DIR/missing-sessions-source.db"
 sqlite3 "$MISSING_SESSIONS_SOURCE" "CREATE TABLE messages(id INTEGER PRIMARY KEY, content TEXT); INSERT INTO messages(content) VALUES('payload');"
 if bash "$PROJECT_DIR/scripts/prepare-state-db.sh" "$MISSING_SESSIONS_SOURCE" "$TMP_DIR/missing-sessions-staged.db" 2>/dev/null; then

@@ -42,6 +42,9 @@ fi
 
 rm "$HOME_DIR/.hermes/state.db"
 sqlite3 "$HOME_DIR/.hermes/state.db" "CREATE TABLE sessions(id TEXT PRIMARY KEY); CREATE TABLE messages(id INTEGER PRIMARY KEY, content TEXT); INSERT INTO sessions VALUES('s'); INSERT INTO messages(content) VALUES('valid payload');"
+STALE_STAGE="$CACHE_DIR/stage/run-stale"
+mkdir -p "$STALE_STAGE"
+touch -d '3 days ago' "$STALE_STAGE"
 cat > "$BAD_ENV_FILE" <<EOF
 RESTIC_REPOSITORY=$REPOSITORY
 RESTIC_PASSWORD=wrong-password
