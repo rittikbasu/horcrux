@@ -49,6 +49,7 @@ it uses restic for encrypted, deduplicated backups and cloudflare R2 as cheap s3
 - `node_modules`, venvs, build outputs, caches, logs
 - browser profiles/cookies
 - hermes's own `state-snapshots` copies, because horcrux already stages the live sqlite databases safely
+- stale `recovery-*` and `quarantine-state-db-*` database copies from repair operations
 - hermes `.env`, `auth.json`, env variants, credential-ish top-level files, and editor swap files by default
 
 if you want hermes credential files inside the encrypted backup, set:

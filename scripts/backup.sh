@@ -72,6 +72,8 @@ $HOME/.hermes/*.db-wal
 $HOME/.hermes/*.db-journal
 $HOME/.hermes/backups
 $HOME/.hermes/state-snapshots
+$HOME/.hermes/recovery-*
+$HOME/.hermes/quarantine-state-db-*
 
 $HOME/.hermes/cache
 $HOME/.hermes/logs
