@@ -27,9 +27,13 @@ CREATE TABLE messages (
 CREATE TABLE session_model_usage (
   session_id TEXT NOT NULL,
   model TEXT NOT NULL,
+  billing_provider TEXT NOT NULL DEFAULT '',
+  billing_base_url TEXT NOT NULL DEFAULT '',
+  billing_mode TEXT NOT NULL DEFAULT '',
+  task TEXT NOT NULL DEFAULT '',
   input_tokens INTEGER NOT NULL DEFAULT 0,
   output_tokens INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (session_id, model)
+  PRIMARY KEY (session_id, model, billing_provider, billing_base_url, billing_mode, task)
 );
 CREATE TABLE gateway_routing (
   scope TEXT NOT NULL DEFAULT '',

@@ -59,17 +59,22 @@ check_private_file() {
     fatal "$path must not be group/world readable; run: chmod 600 '$path'"
   fi
 }
-check_exact_two_column_primary_key() {
+check_exact_primary_key() {
   local database="$1"
   local table="$2"
-  local expected_first="$3"
-  local expected_second="$4"
-  local actual_count actual_first actual_second
+  shift 2
+  local expected_count="$#"
+  local actual_count actual_name ordinal expected
   actual_count="$(sqlite3 "$database" "SELECT count(*) FROM pragma_table_info('$table') WHERE pk > 0;")"
-  actual_first="$(sqlite3 "$database" "SELECT name FROM pragma_table_info('$table') WHERE pk=1;")"
-  actual_second="$(sqlite3 "$database" "SELECT name FROM pragma_table_info('$table') WHERE pk=2;")"
-  [[ "$actual_count" == "2" && "$actual_first" == "$expected_first" && "$actual_second" == "$expected_second" ]] || \
+  [[ "$actual_count" == "$expected_count" ]] || \
     fatal "restored state.db has an unusable $table primary key"
+  ordinal=1
+  for expected in "$@"; do
+    actual_name="$(sqlite3 "$database" "SELECT name FROM pragma_table_info('$table') WHERE pk=$ordinal;")"
+    [[ "$actual_name" == "$expected" ]] || \
+      fatal "restored state.db has an unusable $table primary key"
+    ordinal=$((ordinal + 1))
+  done
 }
 
 [[ -f "$ENV_FILE" ]] || fatal "missing env file: $ENV_FILE"
@@ -139,12 +144,13 @@ for column in session_id model input_tokens output_tokens; do
   column_count="$(sqlite3 "${STATE_DBS[0]}" "SELECT count(*) FROM pragma_table_info('session_model_usage') WHERE name='$column';")"
   [[ "$column_count" == "1" ]] || fatal "restored state.db has unusable session_model_usage columns"
 done
-check_exact_two_column_primary_key "${STATE_DBS[0]}" session_model_usage session_id model
+check_exact_primary_key "${STATE_DBS[0]}" session_model_usage \
+  session_id model billing_provider billing_base_url billing_mode task
 for column in scope session_key entry_json updated_at; do
   column_count="$(sqlite3 "${STATE_DBS[0]}" "SELECT count(*) FROM pragma_table_info('gateway_routing') WHERE name='$column';")"
   [[ "$column_count" == "1" ]] || fatal "restored state.db has unusable gateway_routing columns"
 done
-check_exact_two_column_primary_key "${STATE_DBS[0]}" gateway_routing scope session_key
+check_exact_primary_key "${STATE_DBS[0]}" gateway_routing scope session_key
 fts_objects="$(sqlite3 "${STATE_DBS[0]}" "SELECT count(*) FROM sqlite_master WHERE name LIKE 'messages_fts%';")"
 if [[ "$fts_objects" == "0" ]]; then
   log "state.db uses compact backup mode"

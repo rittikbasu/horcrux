@@ -97,10 +97,14 @@ CREATE TABLE messages(
 CREATE TABLE session_model_usage(
   session_id TEXT NOT NULL,
   model TEXT NOT NULL,
+  billing_provider TEXT NOT NULL DEFAULT '',
+  billing_base_url TEXT NOT NULL DEFAULT '',
+  billing_mode TEXT NOT NULL DEFAULT '',
+  task TEXT NOT NULL DEFAULT '',
   input_tokens INTEGER NOT NULL DEFAULT 0,
   output_tokens INTEGER NOT NULL DEFAULT 0,
   bucket TEXT NOT NULL,
-  PRIMARY KEY(session_id, model, bucket)
+  PRIMARY KEY(session_id, model, billing_provider, billing_base_url, billing_mode, task, bucket)
 );
 CREATE TABLE gateway_routing(
   scope TEXT NOT NULL,
@@ -110,10 +114,7 @@ CREATE TABLE gateway_routing(
   namespace TEXT NOT NULL,
   PRIMARY KEY(scope, session_key, namespace)
 );
-INSERT INTO session_model_usage VALUES('s', 'model', 1, 2, 'one');
-INSERT INTO session_model_usage VALUES('s', 'model', 3, 4, 'two');
-INSERT INTO gateway_routing VALUES('default', 's', 'one', 1, 'one');
-INSERT INTO gateway_routing VALUES('default', 's', 'two', 2, 'two');
+
 SQL
 RESTIC_REPOSITORY="$REPOSITORY" RESTIC_PASSWORD=test-password \
   restic backup --quiet --tag horcrux "$HOME_DIR" "$PROJECT_DIR" "$TMP_DIR/stage"
@@ -138,10 +139,14 @@ CREATE TABLE messages(
 CREATE TABLE session_model_usage(
   session_id TEXT NOT NULL,
   model TEXT NOT NULL,
+  billing_provider TEXT NOT NULL DEFAULT '',
+  billing_base_url TEXT NOT NULL DEFAULT '',
+  billing_mode TEXT NOT NULL DEFAULT '',
+  task TEXT NOT NULL DEFAULT '',
   input_tokens INTEGER NOT NULL DEFAULT 0,
   output_tokens INTEGER NOT NULL DEFAULT 0,
-  "session_id|model" TEXT NOT NULL,
-  PRIMARY KEY("session_id|model")
+  "session_id|model|billing_provider|billing_base_url|billing_mode|task" TEXT NOT NULL,
+  PRIMARY KEY("session_id|model|billing_provider|billing_base_url|billing_mode|task")
 );
 CREATE TABLE gateway_routing(
   scope TEXT NOT NULL,
@@ -151,8 +156,6 @@ CREATE TABLE gateway_routing(
   "scope|session_key" TEXT NOT NULL,
   PRIMARY KEY("scope|session_key")
 );
-INSERT INTO session_model_usage VALUES('s', 'model', 1, 2, 'collision');
-INSERT INTO gateway_routing VALUES('default', 's', 'one', 1, 'collision');
 SQL
 RESTIC_REPOSITORY="$REPOSITORY" RESTIC_PASSWORD=test-password \
   restic backup --quiet --tag horcrux "$HOME_DIR" "$PROJECT_DIR" "$TMP_DIR/stage"
@@ -183,9 +186,13 @@ CREATE TABLE messages(
 CREATE TABLE session_model_usage(
   session_id TEXT NOT NULL,
   model TEXT NOT NULL,
+  billing_provider TEXT NOT NULL DEFAULT '',
+  billing_base_url TEXT NOT NULL DEFAULT '',
+  billing_mode TEXT NOT NULL DEFAULT '',
+  task TEXT NOT NULL DEFAULT '',
   input_tokens INTEGER NOT NULL DEFAULT 0,
   output_tokens INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY(session_id, model)
+  PRIMARY KEY(session_id, model, billing_provider, billing_base_url, billing_mode, task)
 );
 CREATE TABLE gateway_routing(
   scope TEXT NOT NULL DEFAULT '',
