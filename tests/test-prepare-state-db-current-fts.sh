@@ -46,7 +46,17 @@ WHEN (new.id > COALESCE((SELECT CAST(value AS INTEGER) FROM state_meta
                           WHERE key = 'fts_rebuild_progress'), -1))
 BEGIN
     INSERT INTO messages_fts(rowid, content, tool_name, tool_calls)
-    VALUES (new.id, new.content, new.tool_name, new.tool_calls);
+    VALUES (
+        new.id,
+        CASE WHEN new.role = 'tool'
+              AND new.id > COALESCE((SELECT CAST(value AS INTEGER)
+                                         FROM state_meta
+                                         WHERE key = 'fts_tool_full_content_high_water'), -1)
+         THEN substr(COALESCE(new.content, ''), 1, 8192)
+         ELSE new.content END,
+        new.tool_name,
+        new.tool_calls
+    );
 END;
 CREATE TRIGGER messages_fts_delete AFTER DELETE ON messages
 WHEN (old.id > COALESCE((SELECT CAST(value AS INTEGER) FROM state_meta
@@ -55,22 +65,55 @@ WHEN (old.id > COALESCE((SELECT CAST(value AS INTEGER) FROM state_meta
                           WHERE key = 'fts_rebuild_progress'), -1))
 BEGIN
     INSERT INTO messages_fts(messages_fts, rowid, content, tool_name, tool_calls)
-    VALUES ('delete', old.id, old.content, old.tool_name, old.tool_calls);
+    VALUES (
+        'delete',
+        old.id,
+        CASE WHEN old.role = 'tool'
+              AND old.id > COALESCE((SELECT CAST(value AS INTEGER)
+                                         FROM state_meta
+                                         WHERE key = 'fts_tool_full_content_high_water'), -1)
+         THEN substr(COALESCE(old.content, ''), 1, 8192)
+         ELSE old.content END,
+        old.tool_name,
+        old.tool_calls
+    );
 END;
 CREATE TRIGGER messages_fts_update
-AFTER UPDATE OF content, tool_name, tool_calls ON messages
+AFTER UPDATE OF content, tool_name, tool_calls, role ON messages
 WHEN (old.content IS NOT new.content
     OR old.tool_name IS NOT new.tool_name
-    OR old.tool_calls IS NOT new.tool_calls)
+    OR old.tool_calls IS NOT new.tool_calls
+    OR old.role IS NOT new.role)
    AND (old.id > COALESCE((SELECT CAST(value AS INTEGER) FROM state_meta
                            WHERE key = 'fts_rebuild_high_water'), -1)
      OR old.id <= COALESCE((SELECT CAST(value AS INTEGER) FROM state_meta
                             WHERE key = 'fts_rebuild_progress'), -1))
 BEGIN
     INSERT INTO messages_fts(messages_fts, rowid, content, tool_name, tool_calls)
-    VALUES ('delete', old.id, old.content, old.tool_name, old.tool_calls);
+    VALUES (
+        'delete',
+        old.id,
+        CASE WHEN old.role = 'tool'
+              AND old.id > COALESCE((SELECT CAST(value AS INTEGER)
+                                         FROM state_meta
+                                         WHERE key = 'fts_tool_full_content_high_water'), -1)
+         THEN substr(COALESCE(old.content, ''), 1, 8192)
+         ELSE old.content END,
+        old.tool_name,
+        old.tool_calls
+    );
     INSERT INTO messages_fts(rowid, content, tool_name, tool_calls)
-    VALUES (new.id, new.content, new.tool_name, new.tool_calls);
+    VALUES (
+        new.id,
+        CASE WHEN new.role = 'tool'
+              AND new.id > COALESCE((SELECT CAST(value AS INTEGER)
+                                         FROM state_meta
+                                         WHERE key = 'fts_tool_full_content_high_water'), -1)
+         THEN substr(COALESCE(new.content, ''), 1, 8192)
+         ELSE new.content END,
+        new.tool_name,
+        new.tool_calls
+    );
 END;
 CREATE TRIGGER messages_fts_trigram_insert AFTER INSERT ON messages
 WHEN new.role <> 'tool'

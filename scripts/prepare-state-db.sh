@@ -118,12 +118,22 @@ messages_fts_trigram_update|7c24a470aa9a7e53ebf5f9bcb87d76ef199fc527d641d44c6d8d
 messages_fts_update|9205afcc27cd0721eed9a53b6ff48a52a38cb4c664e0e42ae3f53c98c2d1a9e4
 EOF
 )"
+  expected_current_v2_fts_trigger_fingerprints="$(cat <<'EOF'
+messages_fts_delete|a2cb0fd5ae4b6678c0e9849bc2b04d1e988123ad16d9afb6763dd58d55b75c99
+messages_fts_insert|457a46350db268cb505bbd2b93ed19f0b89527d4cd48b67d2f5ed2ab2651beaa
+messages_fts_trigram_delete|2cd5170458d762a89fcf0f3ff0b688ff184f3b279589a37e41c1982bd3a1c990
+messages_fts_trigram_insert|8bb979739ee9794f5d46d839c19a4798ff244afc8d3d02bbe892c84bf5aec6e4
+messages_fts_trigram_update|7c24a470aa9a7e53ebf5f9bcb87d76ef199fc527d641d44c6d8dee878b389f5d
+messages_fts_update|f55778630545175e576b986952ce779c6c8b84f7093416812b2a40cb0da38b89
+EOF
+)"
   [[ "$fts_trigger_object_count" == "6" ]] || {
     echo "refusing to delete an incomplete Hermes FTS trigger schema" >&2
     exit 3
   }
   if [[ "$fts_table_fingerprints" == "$expected_current_fts_table_fingerprints" ]]; then
-    [[ "$fts_trigger_fingerprints" == "$expected_current_fts_trigger_fingerprints" ]] || {
+    [[ "$fts_trigger_fingerprints" == "$expected_current_fts_trigger_fingerprints" || \
+      "$fts_trigger_fingerprints" == "$expected_current_v2_fts_trigger_fingerprints" ]] || {
       echo "refusing to delete a current Hermes FTS table pair with a mismatched trigger schema" >&2
       exit 3
     }
